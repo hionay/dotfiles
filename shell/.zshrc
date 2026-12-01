@@ -181,4 +181,11 @@ export _ZO_EXCLUDE_DIRS="$HOME:$HOME/.local:$HOME/.local/*:$HOME/.tmux:$HOME/.tm
 
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
+# bun completions
+[ -s "/Users/hio/.bun/_bun" ] && source "/Users/hio/.bun/_bun"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
 if command -v wt >/dev/null 2>&1; then eval "$(command wt config shell init zsh)"; fi
