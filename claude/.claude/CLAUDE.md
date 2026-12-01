@@ -21,3 +21,7 @@ Always use Conventional Commits 1.0.0 (https://www.conventionalcommits.org/en/v1
 # Subagents
 
 When `superpowers:requesting-code-review` (or any review skill) says to dispatch a `general-purpose` reviewer, dispatch `subagent_type: "code-reviewer"` instead (it runs on Sonnet). Never pass `model: "opus"` for review subagents.
+
+# graphify
+- **graphify** (`~/.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
+When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
