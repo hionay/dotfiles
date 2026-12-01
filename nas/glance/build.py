@@ -285,6 +285,13 @@ pages:
 
 {at(miniflux, 10)}
 
+          - type: split-column
+            widgets:
+              - type: hacker-news
+                collapse-after: 10
+              - type: lobsters
+                collapse-after: 10
+
   - name: Media
     columns:
       - size: small
