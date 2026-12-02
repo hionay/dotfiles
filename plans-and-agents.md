@@ -8,6 +8,11 @@ Each piece of work gets one markdown file in `~/plans`. Agents read the plan, do
 | `plans <project>` | The same for one project |
 | `plans -a` | Also show `done` and `dropped` |
 | `plan <slug> [title]` | Capture a draft for the repo you are in; with no title, open it in the editor |
+| `/plan-write <slug>` | In Claude Code: turn a draft into a plan an agent can run without questions |
+| `/plan-run <slug>` | In Claude Code: start a background agent on a `ready` plan |
+| `/plan-retro` | In Claude Code: the monthly retro over finished plans |
+
+The shell commands also work inside Claude Code as `! plans` or `! plan <slug> <title>` (always give `plan` a title there, the `!` shell cannot open an editor), and agents run them through their Bash tool.
 
 ```
 $ plans
@@ -31,7 +36,7 @@ ready    web/csv-export.md
 
 The status lives in the front matter, not in folders, so a file keeps its path for life. Links and agent prompts that point to it never break, and git history stays on one path.
 
-`~/plans` holds work notes, so it is a separate repo with a private remote (or none). This dotfiles repo is public and only holds this document and the shell functions.
+`~/plans` holds work notes, so it is a separate repo with a private remote (or none). This dotfiles repo is public and only holds this document, the shell functions and the skills.
 
 ---
 
@@ -77,13 +82,13 @@ An investigation that ends without a code change stays `draft` with its findings
 ## Daily flow
 
 1. **Capture.** An idea, a bug, an alert or a small todo: `plan <slug> <one line>` from inside the repo writes the draft with its front matter. Or ask an agent to write it with what it can see now (links, error text, related PRs). Seconds, so nothing gets lost. A small todo can stay a one-line draft and never become a full plan.
-2. **Write.** Later, in a session on a stronger model: turn the draft into a plan (brainstorming, then writing-plans). It is ready when Decisions and Verify leave nothing to ask. Read it and set `ready`.
+2. **Write.** Later, in a session on a stronger model: `/plan-write <slug>`. It brainstorms, then writes the plan into the same file. It is ready when Decisions and Verify leave nothing to ask. Read it and set `ready`.
 3. **Run.**
    - Interactive: `feat <branch>`, then start the agent with `implement ~/plans/<project>/<slug>.md`.
-   - Background: `claude --bg -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`. `claude agents` lists running agents; `claude logs <id>` and `claude attach <id>` follow one.
+   - Background: `/plan-run <slug>` from a Claude Code session in the repo. It runs `claude --bg -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`, which works in `.claude/worktrees/<slug>` on branch `worktree-<slug>`. `claude agents` lists running agents; `claude logs <id>` and `claude attach <id>` follow one.
 4. **Follow.** Run `/steward` in the session that opened the PR to watch CI and review comments until merge.
-5. **Close.** `plans` flags the plan once everything has merged. Set `done`, then `wt remove` in the feature window (see `agents-and-worktrees.md`).
-6. **Retro**, on the first of the month (below).
+5. **Close.** `plans` flags the plan once everything has merged. Set `done`, then remove the worktree: `wt remove` in the feature window (see `agents-and-worktrees.md`), or `claude rm <id>` for a background run.
+6. **Retro**, on the first of the month: `/plan-retro`.
 
 ---
 
@@ -123,11 +128,10 @@ Read acme/issues#412 (gh issue view 412 -R acme/issues --comments) and fill the 
 ~/plans/web/search-stale-results.md with the problem, the repro and links. Keep it a draft.
 ```
 
-**Write.** In a session on a stronger model:
+**Write.** In a Claude Code session on a stronger model, from the repo:
 
 ```
-Turn ~/plans/web/search-stale-results.md into a full plan: brainstorm, then write Decisions,
-PRs and Verify so it can run without questions.
+> /plan-write search-stale-results
 ```
 
 Read the result. When nothing is left to ask, set `status: ready` yourself.
@@ -139,10 +143,10 @@ $ feat fix/search-stale-results                                  # worktree, win
 $ claude "implement ~/plans/web/search-stale-results.md"         # in a pane of that window
 ```
 
-Or in the background, without a window:
+Or in the background, without a window, from a Claude Code session in the repo:
 
 ```
-$ claude --bg -w search-stale-results --add-dir ~/plans "implement ~/plans/web/search-stale-results.md"
+> /plan-run search-stale-results
 ```
 
 When the agent opens PR #841, it updates the plan:
@@ -165,7 +169,7 @@ active   web/search-stale-results.md #841:OPEN
 active   web/search-stale-results.md #841:MERGED  <- all merged
 ```
 
-Read the log, set `status: done`, then `wt remove`.
+Read the log, set `status: done`, then `wt remove` (or `claude rm <id>` for a background run).
 
 ### A small todo
 
@@ -193,7 +197,7 @@ $ plans api
 active   api/rate-limit.md #812:MERGED #815:OPEN
 ```
 
-`<- all merged` only shows when every PR has merged. If the plan's PRs section lists a third PR, run the plan again; the agent opens it and adds it to `prs`.
+`<- all merged` only shows when every PR has merged. An agent usually opens every PR in `## PRs` in one run. If one is left, `claude attach <id>` and ask for it.
 
 ### A plan waiting on another
 
@@ -201,7 +205,7 @@ active   api/rate-limit.md #812:MERGED #815:OPEN
 blocked_by: [rate-limit]
 ```
 
-`blocked_by` names other plan slugs in the same project. `plans` does not enforce it; it tells the agent and you not to start this one yet.
+`blocked_by` names other plan slugs in the same project. `/plan-run` refuses to start the plan until each of them is `done`. `plans` does not check it, so when you start a plan by hand, check it yourself.
 
 ### What `plans` can show
 
@@ -273,18 +277,19 @@ Needs `yq` (v4) and `gh`. One `yq` call per plan reads the front matter, then on
 
 Both functions read `PLANS_DIR` instead of `~/plans` when it is set, which is handy for testing them on a scratch folder.
 
-### 5. Retro
+### 5. Skills (`claude/.claude/skills/`)
 
-Once a month, in any directory:
+Three skills you type in Claude Code. Each sets `disable-model-invocation: true`, so agents never load or fire them on their own and they cost no context. Stow links them into `~/.claude/skills/`.
 
-```
-Read the plans in ~/plans that went done or dropped in the last month, their logs, and my
-feedback memories. Find the misunderstandings that happened more than once and propose
-concrete edits to CLAUDE.md, skills or memory, including what to delete. Also list memories
-that are stale or only track task status. Change nothing until I have read it.
-```
+| Skill | What it does |
+|-------|--------------|
+| `plan-write` | Brainstorms with you, then writes the plan into the draft's own file |
+| `plan-run` | Starts the background agent after checking status, blockers and repo |
+| `plan-retro` | Reads last month's finished plans and your feedback memories, proposes edits, applies the ones you pick |
 
-This is how mistakes turn into rules and stale memory gets pruned. Nothing else does that.
+Each skill's `SKILL.md` holds its exact steps.
+
+The retro is how mistakes turn into rules and stale memory gets pruned. Nothing else does that.
 
 ---
 
@@ -292,7 +297,7 @@ This is how mistakes turn into rules and stale memory gets pruned. Nothing else 
 
 - **Status is stored once.** PR state comes from GitHub on every run, so it cannot go stale. Moving files between folders, or keeping an index, means bookkeeping that goes wrong the first busy week.
 - **No coordinator.** A long-running agent that watches everything collects context until it loops or forgets. Here every session starts fresh from the file, so handing off needs nothing.
-- **Tools that already exist.** Worktrees, background agents and PR watching are built into the agent and `wt`. The only new code is the `plans` and `plan` functions, about 40 lines in `shell/.zshrc`.
+- **Tools that already exist.** Worktrees, background agents and PR watching are built into the agent and `wt`. The only new code is the `plans` and `plan` functions, about 40 lines in `shell/.zshrc`, and three short skills.
 - **Memory is for facts, plans are for work.** Memory is loaded into every session, so task status there costs tokens everywhere and rots quietly.
 
 ---
@@ -302,4 +307,5 @@ This is how mistakes turn into rules and stale memory gets pruned. Nothing else 
 - `~/plans` is outside the repo you work in. Interactive sessions ask before reading it the first time; background ones need `--add-dir ~/plans`.
 - Cloud agents and scheduled cloud tasks cannot see `~/plans`. Give it a private remote if you want them to read plans.
 - `plans` calls `gh` once per PR. With many active plans it takes a few seconds.
-- Keep one plan per logical change. If its PR list grows past three or four, split the plan.
+- Keep one plan per logical change. If it needs more than four PRs, split the plan.
+- `claude --bg` only starts in a trusted folder. Run `claude` in a new repo once and accept the prompt first.
