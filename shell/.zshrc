@@ -108,10 +108,14 @@ plans() {
   local -a prs
   for a in "$@"; do [[ $a == -a ]] && all=1 || proj=$a; done
   for f in $root/$~proj/*.md(N); do
-    st=$(yq --front-matter=extract '.status // "draft"' $f)
+    st=draft repo= prs=()
+    # without front matter yq parses the markdown body as YAML and fails
+    if [[ $(head -1 $f) == --- ]]; then
+      st=$(yq --front-matter=extract '.status // "draft"' $f)
+      repo=$(yq --front-matter=extract '.repo // ""' $f)
+      prs=($(yq --front-matter=extract '.prs // [] | .[]' $f))
+    fi
     [[ -z $all && $st == (done|dropped) ]] && continue
-    repo=$(yq --front-matter=extract '.repo // ""' $f)
-    prs=($(yq --front-matter=extract '.prs // [] | .[]' $f))
     line= n=0 m=0
     for pr in $prs; do
       s=$(gh pr view $pr -R $repo --json state -q .state 2>/dev/null || print '?')
