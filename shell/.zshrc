@@ -104,16 +104,15 @@ feat() {
 
 # plans [project] [-a]: open plans with their PR states, done/dropped only with -a
 plans() {
-  local root=${PLANS_DIR:-$HOME/plans} all= proj=* f st repo pr s line n m
-  local -a prs
+  local root=${PLANS_DIR:-$HOME/plans} all= proj=* a f st repo pr s line n m
+  local -a prs v
   for a in "$@"; do [[ $a == -a ]] && all=1 || proj=$a; done
   for f in $root/$~proj/*.md(N); do
     st=draft repo= prs=()
     # without front matter yq parses the markdown body as YAML and fails
     if [[ $(head -1 $f) == --- ]]; then
-      st=$(yq --front-matter=extract '.status // "draft"' $f)
-      repo=$(yq --front-matter=extract '.repo // ""' $f)
-      prs=($(yq --front-matter=extract '.prs // [] | .[]' $f))
+      v=("${(@f)$(yq --front-matter=extract '.status // "draft", .repo // "", (.prs // [] | join(" "))' $f 2>/dev/null)}")
+      st=${v[1]:-invalid} repo=$v[2] prs=(${=v[3]})
     fi
     [[ -z $all && $st == (done|dropped) ]] && continue
     line= n=0 m=0
@@ -124,6 +123,25 @@ plans() {
     (( n && m == n )) && [[ $st == active ]] && line+="  <- all merged"
     printf '%-8s %s%s\n' $st ${f#$root/} $line
   done | sort
+}
+
+# plan <slug> [title...]: capture a draft plan for the current repo; with no title, open it in the editor
+plan() {
+  # a slash or dot would write outside the project folder, where plans never looks
+  [[ $1 =~ '^[a-z0-9][a-z0-9-]*$' ]] || { print -u2 'usage: plan <slug> [title...], slug in a-z 0-9 -'; return 1 }
+  # the common dir is the main checkout's .git, so worktrees map to the same project
+  local common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  [[ -n $common ]] || { print -u2 'plan: not in a git repo'; return 1 }
+  local f=${PLANS_DIR:-$HOME/plans}/${common:h:t}/$1.md url=$(git remote get-url origin 2>/dev/null) repo=
+  [[ $url == *github.com[:/]* ]] && repo=${${${url#*github.com[:/]}%/}%.git}
+  if [[ -e $f ]]; then
+    (( $# > 1 )) && { print -u2 "plan: $f exists"; return 1 }
+  else
+    mkdir -p ${f:h}
+    printf -- '---\nstatus: draft\nrepo: %s\nprs: []\nblocked_by: []\n---\n# %s\n\n## Why\n\n## Log\n- %s Captured.\n' \
+      "$repo" "${${*[2,-1]}:-$1}" "$(date +%F)" > $f
+  fi
+  (( $# > 1 )) && print $f || ${EDITOR:-nvim} $f
 }
 
 # Utils

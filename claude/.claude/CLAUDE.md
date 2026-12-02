@@ -21,12 +21,14 @@ Always use Conventional Commits 1.0.0 (https://www.conventionalcommits.org/en/v1
 # Plans
 
 Unless the project names another place, plans live in `~/plans/<project>/<slug>.md`,
-where `<project>` is the repo's directory name. Front matter: `status`
-(draft|ready|active|done|dropped), `repo` (owner/name), `prs`, `blocked_by`.
+where `<project>` is the main checkout's directory name, the same in every worktree:
+`basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`.
+Front matter: `status` (draft|ready|active|done|dropped), `repo` (owner/name), `prs`, `blocked_by`.
 
+- New plan: run `plan <slug> <title>` in the repo (slug: a-z, 0-9, `-`). It writes a draft with the front matter. If `plan` is missing, write the same front matter with `status: draft`.
 - Opening a PR for a plan: add its number to `prs` and set `status: active`.
-- Ending a session on a plan: add one dated line to its `## Log`.
-- Never set `done` or `dropped`; that is mine.
+- Before your last reply on a plan's work, add one line to its `## Log`: `- YYYY-MM-DD <what changed>`.
+- Never set `ready`, `done` or `dropped`; those are mine.
 - Keep task status in the plan, not in memory. A memory about ongoing work is one line pointing to the plan.
 
 # Subagents

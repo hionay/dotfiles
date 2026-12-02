@@ -7,6 +7,7 @@ Each piece of work gets one markdown file in `~/plans`. Agents read the plan, do
 | `plans` | Open plans across all projects, each with the live state of its PRs |
 | `plans <project>` | The same for one project |
 | `plans -a` | Also show `done` and `dropped` |
+| `plan <slug> [title]` | Capture a draft for the repo you are in; with no title, open it in the editor |
 
 ```
 $ plans
@@ -24,13 +25,13 @@ ready    web/csv-export.md
 
 ```
 ~/plans/                  its own private git repo, not part of dotfiles
-  <project>/              the repo's directory name
+  <project>/              the main checkout's directory name, the same in every worktree
     <slug>.md             one file per task, never moved or renamed
 ```
 
 The status lives in the front matter, not in folders, so a file keeps its path for life. Links and agent prompts that point to it never break, and git history stays on one path.
 
-`~/plans` holds work notes, so it is a separate repo with a private remote (or none). This dotfiles repo is public and only holds this document and the shell function.
+`~/plans` holds work notes, so it is a separate repo with a private remote (or none). This dotfiles repo is public and only holds this document and the shell functions.
 
 ---
 
@@ -75,7 +76,7 @@ An investigation that ends without a code change stays `draft` with its findings
 
 ## Daily flow
 
-1. **Capture.** An idea, a bug or an alert: ask an agent to write a draft to `~/plans/<project>/<slug>.md` with what it can see now (links, error text, related PRs). Thirty seconds, so nothing gets lost.
+1. **Capture.** An idea, a bug, an alert or a small todo: `plan <slug> <one line>` from inside the repo writes the draft with its front matter. Or ask an agent to write it with what it can see now (links, error text, related PRs). Seconds, so nothing gets lost. A small todo can stay a one-line draft and never become a full plan.
 2. **Write.** Later, in a session on a stronger model: turn the draft into a plan (brainstorming, then writing-plans). It is ready when Decisions and Verify leave nothing to ask. Read it and set `ready`.
 3. **Run.**
    - Interactive: `feat <branch>`, then start the agent with `implement ~/plans/<project>/<slug>.md`.
@@ -94,58 +95,40 @@ An investigation that ends without a code change stays `draft` with its findings
 mkdir -p ~/plans && git -C ~/plans init
 ```
 
-Commit whenever it suits you; `git -C ~/plans commit -am wip` is enough. History is the point, not the messages.
+Commit whenever it suits you; `git -C ~/plans add -A && git -C ~/plans commit -m wip` is enough. Plain `commit -a` would miss new plans. History is the point, not the messages.
 
 ### 2. Agent instructions (`claude/.claude/CLAUDE.md`)
 
-```markdown
-# Plans
+The `# Plans` section tells every agent:
 
-Unless the project names another place, plans live in `~/plans/<project>/<slug>.md`,
-where `<project>` is the repo's directory name. Front matter: `status`
-(draft|ready|active|done|dropped), `repo` (owner/name), `prs`, `blocked_by`.
-
-- Opening a PR for a plan: add its number to `prs` and set `status: active`.
-- Ending a session on a plan: add one dated line to its `## Log`.
-- Never set `done` or `dropped`; that is mine.
-- Keep task status in the plan, not in memory. A memory about ongoing work is one line pointing to the plan.
-```
+- where plans live, and how to work out `<project>` from a worktree
+- to create a plan with `plan <slug> <title>`, so the front matter is always the same
+- to add the PR number and set `active` when it opens a PR
+- to add a dated `## Log` line before its last reply on a plan's work
+- never to set `ready`, `done` or `dropped`
 
 A project whose own `AGENTS.md` or `CLAUDE.md` names a plan path wins over this.
 
 ### 3. `plans` function (`shell/.zshrc`)
 
-Needs `yq` (v4) and `gh`.
+Needs `yq` (v4) and `gh`. One `yq` call per plan reads the front matter, then one `gh` call per PR reads its state.
 
-```zsh
-# plans [project] [-a]: open plans with their PR states, done/dropped only with -a
-plans() {
-  local root=${PLANS_DIR:-$HOME/plans} all= proj=* f st repo pr s line n m
-  local -a prs
-  for a in "$@"; do [[ $a == -a ]] && all=1 || proj=$a; done
-  for f in $root/$~proj/*.md(N); do
-    st=draft repo= prs=()
-    # without front matter yq parses the markdown body as YAML and fails
-    if [[ $(head -1 $f) == --- ]]; then
-      st=$(yq --front-matter=extract '.status // "draft"' $f)
-      repo=$(yq --front-matter=extract '.repo // ""' $f)
-      prs=($(yq --front-matter=extract '.prs // [] | .[]' $f))
-    fi
-    [[ -z $all && $st == (done|dropped) ]] && continue
-    line= n=0 m=0
-    for pr in $prs; do
-      s=$(gh pr view $pr -R $repo --json state -q .state 2>/dev/null || print '?')
-      line+=" #$pr:$s"; ((++n)); [[ $s == MERGED ]] && ((++m))
-    done
-    (( n && m == n )) && [[ $st == active ]] && line+="  <- all merged"
-    printf '%-8s %s%s\n' $st ${f#$root/} $line
-  done | sort
-}
-```
+| Shown | Meaning |
+|-------|---------|
+| `draft` with no PRs | Also used for a file without front matter, such as a loose note |
+| `invalid` | The front matter is not valid YAML. Fix the file |
+| `#812:?` | `gh` could not see the PR: `repo` is empty or wrong, the number is wrong, or you have no access |
 
-`?` as a PR state means `gh` could not see it: a wrong `repo`, a missing number, or no access.
+### 4. `plan` function (`shell/.zshrc`)
 
-### 4. Retro
+- **Project:** the main checkout's directory name, from git's common dir, so a worktree files under the same project.
+- **`repo`:** taken from a GitHub `origin` URL. Left empty for any other remote; fill it in by hand.
+- **Slug:** only `a-z`, `0-9` and `-`. A slash or dot would put the file where `plans` never looks.
+- **Existing slug:** with a title it refuses to overwrite; without one it opens the file.
+
+Both functions read `PLANS_DIR` instead of `~/plans` when it is set, which is handy for testing them on a scratch folder.
+
+### 5. Retro
 
 Once a month, in any directory:
 
@@ -164,7 +147,7 @@ This is how mistakes turn into rules and stale memory gets pruned. Nothing else 
 
 - **Status is stored once.** PR state comes from GitHub on every run, so it cannot go stale. Moving files between folders, or keeping an index, means bookkeeping that goes wrong the first busy week.
 - **No coordinator.** A long-running agent that watches everything collects context until it loops or forgets. Here every session starts fresh from the file, so handing off needs nothing.
-- **Tools that already exist.** Worktrees, background agents and PR watching are built into the agent and `wt`. The only new code is the 20-line `plans` function.
+- **Tools that already exist.** Worktrees, background agents and PR watching are built into the agent and `wt`. The only new code is the `plans` and `plan` functions, about 40 lines in `shell/.zshrc`.
 - **Memory is for facts, plans are for work.** Memory is loaded into every session, so task status there costs tokens everywhere and rots quietly.
 
 ---
