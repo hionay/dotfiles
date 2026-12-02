@@ -102,6 +102,26 @@ feat() {
   nvim
 }
 
+# plans [project] [-a]: open plans with their PR states, done/dropped only with -a
+plans() {
+  local root=${PLANS_DIR:-$HOME/plans} all= proj=* f st repo pr s line n m
+  local -a prs
+  for a in "$@"; do [[ $a == -a ]] && all=1 || proj=$a; done
+  for f in $root/$~proj/*.md(N); do
+    st=$(yq --front-matter=extract '.status // "draft"' $f)
+    [[ -z $all && $st == (done|dropped) ]] && continue
+    repo=$(yq --front-matter=extract '.repo // ""' $f)
+    prs=($(yq --front-matter=extract '.prs // [] | .[]' $f))
+    line= n=0 m=0
+    for pr in $prs; do
+      s=$(gh pr view $pr -R $repo --json state -q .state 2>/dev/null || print '?')
+      line+=" #$pr:$s"; ((++n)); [[ $s == MERGED ]] && ((++m))
+    done
+    (( n && m == n )) && [[ $st == active ]] && line+="  <- all merged"
+    printf '%-8s %s%s\n' $st ${f#$root/} $line
+  done | sort
+}
+
 # Utils
 mkcd() { mkdir -p "$1" && cd "$1" }
 serve() { python3 -m http.server "${1:-8000}" }

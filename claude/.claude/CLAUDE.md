@@ -18,6 +18,17 @@ Always use Conventional Commits 1.0.0 (https://www.conventionalcommits.org/en/v1
 - Body explains why, separated by a blank line. Footers use `Token: value` (e.g. `Refs: #123`).
 - Applies to PR titles and squash-merge messages too.
 
+# Plans
+
+Unless the project names another place, plans live in `~/plans/<project>/<slug>.md`,
+where `<project>` is the repo's directory name. Front matter: `status`
+(draft|ready|active|done|dropped), `repo` (owner/name), `prs`, `blocked_by`.
+
+- Opening a PR for a plan: add its number to `prs` and set `status: active`.
+- Ending a session on a plan: add one dated line to its `## Log`.
+- Never set `done` or `dropped`; that is mine.
+- Keep task status in the plan, not in memory. A memory about ongoing work is one line pointing to the plan.
+
 # Subagents
 
 When `superpowers:requesting-code-review` (or any review skill) says to dispatch a `general-purpose` reviewer, dispatch `subagent_type: "code-reviewer"` instead (it runs on Sonnet). Never pass `model: "opus"` for review subagents.
