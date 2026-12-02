@@ -87,6 +87,151 @@ An investigation that ends without a code change stays `draft` with its findings
 
 ---
 
+## Examples
+
+### An issue from start to end
+
+A teammate assigns you `acme/issues#412`: "Search dropdown shows stale results after fast typing". The code lives in `acme/web`, checked out at `~/code/web`.
+
+**Capture.** From the repo or any of its worktrees:
+
+```
+$ cd ~/code/web
+$ plan search-stale-results acme/issues#412 search dropdown shows stale results
+/Users/you/plans/web/search-stale-results.md
+```
+
+```markdown
+---
+status: draft
+repo: acme/web
+prs: []
+blocked_by: []
+---
+# acme/issues#412 search dropdown shows stale results
+
+## Why
+
+## Log
+- 2026-12-02 Captured.
+```
+
+To have an agent collect the context instead:
+
+```
+Read acme/issues#412 (gh issue view 412 -R acme/issues --comments) and fill the Why of
+~/plans/web/search-stale-results.md with the problem, the repro and links. Keep it a draft.
+```
+
+**Write.** In a session on a stronger model:
+
+```
+Turn ~/plans/web/search-stale-results.md into a full plan: brainstorm, then write Decisions,
+PRs and Verify so it can run without questions.
+```
+
+Read the result. When nothing is left to ask, set `status: ready` yourself.
+
+**Run.**
+
+```
+$ feat fix/search-stale-results                                  # worktree, window, nvim
+$ claude "implement ~/plans/web/search-stale-results.md"         # in a pane of that window
+```
+
+Or in the background, without a window:
+
+```
+$ claude --bg -w search-stale-results --add-dir ~/plans "implement ~/plans/web/search-stale-results.md"
+```
+
+When the agent opens PR #841, it updates the plan:
+
+```markdown
+status: active
+prs: [841]
+...
+## Log
+- 2026-12-02 Captured.
+- 2026-12-03 PR #841 opened; requests now carry a sequence number and old responses are dropped.
+```
+
+**Follow and close.**
+
+```
+$ plans web
+active   web/search-stale-results.md #841:OPEN
+...after the merge...
+active   web/search-stale-results.md #841:MERGED  <- all merged
+```
+
+Read the log, set `status: done`, then `wt remove`.
+
+### A small todo
+
+Not everything needs a full plan:
+
+```
+$ plan bump-node-22 move CI to node 22
+```
+
+It stays a one-line `draft` in `plans` until you do it, turn it into a full plan, or set it to `dropped` with a line in the log saying why.
+
+### Several PRs, one after another
+
+```markdown
+---
+status: active
+repo: acme/api
+prs: [812, 815]
+blocked_by: []
+---
+```
+
+```
+$ plans api
+active   api/rate-limit.md #812:MERGED #815:OPEN
+```
+
+`<- all merged` only shows when every PR has merged. If the plan's PRs section lists a third PR, run the plan again; the agent opens it and adds it to `prs`.
+
+### A plan waiting on another
+
+```markdown
+blocked_by: [rate-limit]
+```
+
+`blocked_by` names other plan slugs in the same project. `plans` does not enforce it; it tells the agent and you not to start this one yet.
+
+### What `plans` can show
+
+```
+$ plans -a
+active   api/rate-limit.md #812:MERGED #815:OPEN
+active   api/webhooks.md #900:?
+active   web/search-stale-results.md #841:MERGED  <- all merged
+done     web/csv-export.md #790:MERGED
+draft    web/bump-node-22.md
+draft    web/notes.md
+invalid  web/broken.md
+ready    web/cookie-banner.md
+```
+
+`web/notes.md` has no front matter, `web/broken.md` has front matter that is not valid YAML, and `#900:?` means `gh` could not see the PR (see the table under the `plans` function below).
+
+### `plan` refusing input
+
+```
+$ plan auth/login fix login
+usage: plan <slug> [title...], slug in a-z 0-9 -
+$ plan search-stale-results again
+plan: /Users/you/plans/web/search-stale-results.md exists
+$ cd /tmp && plan x y
+plan: not in a git repo
+```
+
+---
+
 ## Pieces
 
 ### 1. The plans repo
