@@ -35,6 +35,14 @@ Front matter: `status` (draft|ready|active|done|dropped), `repo` (owner/name), `
 
 When `superpowers:requesting-code-review` (or any review skill) says to dispatch a `general-purpose` reviewer, dispatch `subagent_type: "code-reviewer"` instead (it runs on Sonnet). Never pass `model: "opus"` for review subagents.
 
+# Token budget
+
+- One code review per change: a single `code-reviewer` pass at the end. Even if I name several review skills, run one pass and ask before running more.
+- Send reading-heavy exploration (sweeping files, reading many logs) to an `Explore` subagent; keep only its conclusion in the main thread.
+- Send multi-step browser checks to a subagent. Prefer `get_page_text` or `javascript_tool` over screenshots.
+- Diffs: `git diff --stat` first, then only the paths you need. Don't `rtk proxy` a whole diff.
+- When a task is done, or context passes ~150k tokens, record the state in the plan's Log and tell me to start a fresh session instead of continuing here.
+
 # graphify
 - **graphify** (`~/.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
