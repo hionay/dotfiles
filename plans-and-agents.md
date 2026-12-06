@@ -14,6 +14,16 @@ Each piece of work gets one markdown file in `~/plans`. Agents read the plan, do
 
 The shell commands also work inside Claude Code as `! plans` or `! plan <slug> <title>` (always give `plan` a title there, the `!` shell cannot open an editor), and agents run them through their Bash tool.
 
+Agents run in Rex, one tab per plan, named after the slug. These Rex commands cover the plan workflow:
+
+| Command | What it does |
+|---------|--------------|
+| `rex window new <slug> -c <repo> -- claude -w <slug> --add-dir ~/plans "implement ..."` | Start an agent on a plan in its own tab and worktree |
+| `rex window ls` | Every tab in the session, so every plan being worked on |
+| `rex capture -w <slug> --trim \| tail -40` | Read an agent's screen without switching to its tab |
+| `rex window focus <slug>` | Jump to that tab |
+| `rex window close <slug>` | Close the tab once the plan's work is merged |
+
 ```
 $ plans
 active   api/rate-limit.md #812:MERGED #815:OPEN
@@ -82,12 +92,13 @@ An investigation that ends without a code change stays `draft` with its findings
 ## Daily flow
 
 1. **Capture.** An idea, a bug, an alert or a small todo: `plan <slug> <one line>` from inside the repo writes the draft with its front matter. Or ask an agent to write it with what it can see now (links, error text, related PRs). Seconds, so nothing gets lost. A small todo can stay a one-line draft and never become a full plan.
-2. **Write.** Later, in a session on a stronger model: `/plan-write <slug>`. It brainstorms, then writes the plan into the same file. It is ready when Decisions and Verify leave nothing to ask. Read it and set `ready`.
-3. **Run.**
-   - Interactive: `feat <branch>`, then start the agent with `implement ~/plans/<project>/<slug>.md`.
-   - Background: `/plan-run <slug>` from a Claude Code session in the repo. It runs `claude --bg -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`, which works in `.claude/worktrees/<slug>` on branch `worktree-<slug>`. `claude agents` lists running agents; `claude logs <id>` and `claude attach <id>` follow one.
-4. **Follow.** Run `/steward` in the session that opened the PR to watch CI and review comments until merge.
-5. **Close.** `plans` flags the plan once everything has merged. Set `done`, then remove the worktree: `wt remove` in the feature window (see `agents-and-worktrees.md`), or `claude rm <id>` for a background run.
+2. **Write.** Later, in a fresh session at high effort (`claude --effort high`): `/plan-write <slug>`. It brainstorms, then writes the plan into the same file. It is ready when Decisions and Verify leave nothing to ask. Read it and set `ready`. Planning is where deep thinking pays; running the plan is not.
+3. **Run.** Pick one:
+   - Rex tab (the default): `rex window new <slug> -c <repo> -- claude -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`. The agent works in `.claude/worktrees/<slug>` on branch `worktree-<slug>`, in a tab you can glance at, type into or close.
+   - Rex tab with nvim: `rex window new <branch>`, then in it `feat <branch>` (worktree and nvim) and split a pane for `claude "implement ~/plans/<project>/<slug>.md"`. `feat` only renames tmux windows, so name the tab when you create it.
+   - Background, no tab: `/plan-run <slug>` from a Claude Code session in the repo. It runs `claude --bg -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`. `claude agents` lists running agents; `claude logs <id>` and `claude attach <id>` follow one.
+4. **Follow.** `rex capture -w <slug> --trim | tail -40` shows where an agent is without leaving your tab. Run `/steward` in the session that opened the PR to watch CI and review comments until merge.
+5. **Close.** `plans` flags the plan once everything has merged. Set `done`, then remove the worktree and the tab: `git worktree remove .claude/worktrees/<slug>` and `rex window close <slug>` for a Rex run, `wt remove` for a `feat` worktree (see `agents-and-worktrees.md`), or `claude rm <id>` for a background run.
 6. **Retro**, on the first of the month: `/plan-retro`.
 
 ---
@@ -128,22 +139,29 @@ Read acme/issues#412 (gh issue view 412 -R acme/issues --comments) and fill the 
 ~/plans/web/search-stale-results.md with the problem, the repro and links. Keep it a draft.
 ```
 
-**Write.** In a Claude Code session on a stronger model, from the repo:
+**Write.** In a fresh Claude Code session at high effort, from the repo:
 
 ```
+$ claude --effort high
 > /plan-write search-stale-results
 ```
 
 Read the result. When nothing is left to ask, set `status: ready` yourself.
 
-**Run.**
+**Run.** In its own Rex tab:
 
 ```
-$ feat fix/search-stale-results                                  # worktree, window, nvim
-$ claude "implement ~/plans/web/search-stale-results.md"         # in a pane of that window
+$ rex window new search-stale-results -c ~/code/web -- \
+    claude -w search-stale-results --add-dir ~/plans "implement ~/plans/web/search-stale-results.md"
 ```
 
-Or in the background, without a window, from a Claude Code session in the repo:
+Check on it later from any tab:
+
+```
+$ rex capture -w search-stale-results --trim | tail -40
+```
+
+Or in the background, without a tab, from a Claude Code session in the repo:
 
 ```
 > /plan-run search-stale-results
@@ -169,7 +187,14 @@ active   web/search-stale-results.md #841:OPEN
 active   web/search-stale-results.md #841:MERGED  <- all merged
 ```
 
-Read the log, set `status: done`, then `wt remove` (or `claude rm <id>` for a background run).
+Read the log, set `status: done`, then clean up:
+
+```
+$ git -C ~/code/web worktree remove .claude/worktrees/search-stale-results
+$ rex window close search-stale-results
+```
+
+For a background run, `claude rm <id>` instead.
 
 ### A small todo
 
@@ -206,6 +231,61 @@ blocked_by: [rate-limit]
 ```
 
 `blocked_by` names other plan slugs in the same project. `/plan-run` refuses to start the plan until each of them is `done`. `plans` does not check it, so when you start a plan by hand, check it yourself.
+
+### Two plans side by side
+
+Two `ready` plans in the same repo with no `blocked_by` between them can run at once, each in its own tab and worktree:
+
+```
+$ cd ~/code/web
+$ for s in csv-export cookie-banner; do
+    rex window new $s -c ~/code/web --focus=false -- \
+      claude -w $s --add-dir ~/plans "implement ~/plans/web/$s.md"
+  done
+$ rex window ls
+```
+
+`--focus=false` keeps you in your current tab. Look in on each with `rex capture -w <slug> --trim | tail -40`, and only switch (`rex window focus <slug>`) when one is waiting for you. There is still no coordinator: `plans` plus the tab list is the whole picture.
+
+### A plan that outgrows its session
+
+The session working on `rate-limit` is past 150k tokens and the second PR is still open. Every turn now re-reads all of that context. Hand over instead of pushing on:
+
+```
+> Write the handover: add a Log line with what is done, what is left and anything
+> the next session must know. Then stop.
+```
+
+```markdown
+## Log
+- 2026-12-04 PR #812 merged. #815 open: per-key limits done, Redis eviction test
+  still flaky (see test/limit_test.go:88). Next: fix the flake, then ask for review.
+```
+
+Then close the tab and start a fresh one on the same plan:
+
+```
+$ rex window close rate-limit
+$ rex window new rate-limit -c ~/code/api -- \
+    claude --add-dir ~/plans "continue ~/plans/api/rate-limit.md from its last Log line"
+```
+
+The new session starts at about 60k tokens instead of 150k+, and the plan file is the only handover it needs. Auto-compact at 300k is the backstop, not the plan.
+
+### Coming back after a break
+
+You left a session open over lunch or overnight. The prompt cache has expired, so the first message you send rewrites the whole context at twice the input price, and with a 400k context that one message costs as much as several fresh sessions. Do not type into the old tab. Ask it nothing; start a fresh tab from the plan as above. If the old session never wrote its Log line, the new one can read the branch: `git log main..` and `gh pr view` tell it what was done.
+
+### Docs or a small todo on Sonnet
+
+Docs updates, README changes, config tweaks and one-line todos do not need Opus:
+
+```
+$ rex window new bump-node-22 -c ~/code/web -- \
+    claude --model sonnet -w bump-node-22 --add-dir ~/plans "implement ~/plans/web/bump-node-22.md"
+```
+
+Sonnet costs half of Opus on every token. Projects that are mostly this kind of work (dotfiles, the blog) set `"model": "sonnet"` in their `.claude/settings.local.json`; switch with `/model opus` when a task needs it.
 
 ### What `plans` can show
 
@@ -293,11 +373,42 @@ The retro is how mistakes turn into rules and stale memory gets pruned. Nothing 
 
 ---
 
+## Keeping sessions cheap
+
+From a review of 30 days of sessions (Nov 6 to Dec 6, 2026). About three quarters of the spend was the model re-reading context it already had, so the size of the context at each turn, times the number of turns, is what costs. Each rule below names the share of spend it targets.
+
+| Rule | Why | Share of spend |
+|------|-----|----------------|
+| One plan per session, one session per tab | Turns made with more than 100k of context cost about a fifth of everything; sessions running 19 to 65 hours over several topics were the worst | ~22% |
+| Hand over at ~150k: Log line, close the tab, fresh tab | The plan file is the handover; see "A plan that outgrows its session" | (same) |
+| Never resume a big session after a break | After an hour idle, the next message rewrites the whole context at 2x input price; 75 such rebuilds in the month | ~10% |
+| One review pass per change | 42 sessions ran three or four review frameworks on the same diff, and every finding lands back in the main session | most of the big sessions |
+| Exploration in an `Explore` subagent | Main-session turns that only read or searched files cost 12%, and what they read stays in context for every later turn | ~12% |
+| Browser checks in a subagent, text over screenshots | Main-session turns that only drove Chrome cost 6% | ~6% |
+| `/effort high` for `/plan-write`, medium for running | Thinking tokens were a third of all output at high effort | ~7% |
+| Sonnet for docs, config and small todos | Half the price of Opus on every token | up to half of what moves |
+| No advisor while the main model is Opus | Opus advising Opus re-sent ~110k uncached tokens per call | ~7% |
+| `git diff --stat` first, then only the paths needed | Bash output was 4.3M tokens in the month, and `rtk proxy git diff` skipped compression 219 times | compounding |
+
+Settings that back this up (`~/.claude/settings.json` unless noted):
+
+- `modelSettings.claude-opus-5-5.effortLevel: "medium"`; raise per session with `/effort high` or `claude --effort high`.
+- `autoCompactWindow: 300000`, the backstop when a handover is missed.
+- No `advisorModel`.
+- `deniedMcpServers` for claude.ai connectors you never signed into, and for work connectors in projects that do not use them (project `.claude/settings.local.json`). Every connected tool name is loaded into every session.
+- Only the skill packs you use are enabled. A new session already starts at about 60k tokens before your first message; each pack adds to that.
+
+The same rules, written for agents, are in the `# Token budget` section of `claude/.claude/CLAUDE.md`.
+
+---
+
 ## Why it is built this way
 
 - **Status is stored once.** PR state comes from GitHub on every run, so it cannot go stale. Moving files between folders, or keeping an index, means bookkeeping that goes wrong the first busy week.
 - **No coordinator.** A long-running agent that watches everything collects context until it loops or forgets. Here every session starts fresh from the file, so handing off needs nothing.
 - **Tools that already exist.** Worktrees, background agents and PR watching are built into the agent and `wt`. The only new code is the `plans` and `plan` functions, about 40 lines in `shell/.zshrc`, and three short skills.
+- **A tab per plan, not a dashboard.** Rex already shows every running agent as a named tab, and `rex capture` reads one from anywhere, so watching agents needs no extra tool.
+- **Fresh sessions over long ones.** Cost grows with context times turns, so a short session that starts from the plan file beats a long one that remembers everything.
 - **Memory is for facts, plans are for work.** Memory is loaded into every session, so task status there costs tokens everywhere and rots quietly.
 
 ---
@@ -309,3 +420,7 @@ The retro is how mistakes turn into rules and stale memory gets pruned. Nothing 
 - `plans` calls `gh` once per PR. With many active plans it takes a few seconds.
 - Keep one plan per logical change. If it needs more than four PRs, split the plan.
 - `claude --bg` only starts in a trusted folder. Run `claude` in a new repo once and accept the prompt first.
+- `feat` renames the tmux window, not the Rex tab. Name the tab when you create it (`rex window new <branch>`) or afterwards with `rex window rename <branch>`.
+- `rex capture` shows the screen and scrollback, not the session transcript. For the full story read the plan's Log or `claude logs <id>`.
+- Tab names are matched by label. Two tabs with the same slug in one session make `-w <slug>` ambiguous; close the old tab before starting a fresh one.
+- `claude -w <slug>` leaves the `worktree-<slug>` branch behind after `git worktree remove`. Delete it with `git branch -d worktree-<slug>` once the PR has merged.
