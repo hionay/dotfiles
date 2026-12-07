@@ -155,9 +155,9 @@ pgo() {
   shift
   [[ -n $REX_BLOCK ]] && rex block rename $slug
   if [[ -d $wt ]]; then
-    cd $wt && claude --add-dir $root "$@" "continue $f from its last Log line"
+    cd $wt && claude "continue $f from its last Log line" --add-dir $root "$@"
   else
-    claude -w $slug --add-dir $root "$@" "implement $f"
+    claude "implement $f" -w $slug --add-dir $root "$@"
   fi
 }
 
