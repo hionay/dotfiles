@@ -14,15 +14,23 @@ Each piece of work gets one markdown file in `~/plans`. Agents read the plan, do
 
 The shell commands also work inside Claude Code as `! plans` or `! plan <slug> <title>` (always give `plan` a title there, the `!` shell cannot open an editor), and agents run them through their Bash tool.
 
-Agents run in Rex, one tab per plan, named after the slug. These Rex commands cover the plan workflow:
+Agents run in Rex: one session per repo, one tab per plan, named after the slug. Everything is done with the Rex app's own shortcuts; the names below are its actions, so bind them however you like:
 
-| Command | What it does |
-|---------|--------------|
-| `rex window new <slug> -c <repo> -- claude -w <slug> --add-dir ~/plans "implement ..."` | Start an agent on a plan in its own tab and worktree |
-| `rex window ls` | Every tab in the session, so every plan being worked on |
-| `rex capture -w <slug> --trim \| tail -40` | Read an agent's screen without switching to its tab |
-| `rex window focus <slug>` | Jump to that tab |
-| `rex window close <slug>` | Close the tab once the plan's work is merged |
+| Rex action | In the plan workflow |
+|------------|----------------------|
+| **New Session** | One per repo you work in, started in the repo's folder |
+| **New Tab** | One per plan; the agent runs in it |
+| **Rename Tab** | Name it after the plan's slug, so the tab bar is the list of running plans |
+| **Split Pane** | nvim next to the agent, or a shell for `plans` |
+| **Close Tab** | When the plan's work is merged, or to hand over to a fresh session |
+
+To start an agent on a plan, type this in the new tab:
+
+```
+claude -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"
+```
+
+To check on a tab without switching to it, ask Claude in the tab you are in: "how is the `<slug>` tab doing?". Claude reads other tabs with `rex capture`.
 
 ```
 $ plans
@@ -94,11 +102,11 @@ An investigation that ends without a code change stays `draft` with its findings
 1. **Capture.** An idea, a bug, an alert or a small todo: `plan <slug> <one line>` from inside the repo writes the draft with its front matter. Or ask an agent to write it with what it can see now (links, error text, related PRs). Seconds, so nothing gets lost. A small todo can stay a one-line draft and never become a full plan.
 2. **Write.** Later, in a fresh session at high effort (`claude --effort high`): `/plan-write <slug>`. It brainstorms, then writes the plan into the same file. It is ready when Decisions and Verify leave nothing to ask. Read it and set `ready`. Planning is where deep thinking pays; running the plan is not.
 3. **Run.** Pick one:
-   - Rex tab (the default): `rex window new <slug> -c <repo> -- claude -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`. The agent works in `.claude/worktrees/<slug>` on branch `worktree-<slug>`, in a tab you can glance at, type into or close.
-   - Rex tab with nvim: `rex window new <branch>`, then in it `feat <branch>` (worktree and nvim) and split a pane for `claude "implement ~/plans/<project>/<slug>.md"`. `feat` only renames tmux windows, so name the tab when you create it.
+   - Rex tab (the default): **New Tab** in the repo's session, **Rename Tab** to the slug, then `claude -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`. The agent works in `.claude/worktrees/<slug>` on branch `worktree-<slug>`, in a tab you can glance at, type into or close.
+   - Rex tab with nvim: **New Tab**, **Rename Tab** to the branch, `feat <branch>` (worktree and nvim), then **Split Pane** and run `claude "implement ~/plans/<project>/<slug>.md"` in the new pane.
    - Background, no tab: `/plan-run <slug>` from a Claude Code session in the repo. It runs `claude --bg -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`. `claude agents` lists running agents; `claude logs <id>` and `claude attach <id>` follow one.
-4. **Follow.** `rex capture -w <slug> --trim | tail -40` shows where an agent is without leaving your tab. Run `/steward` in the session that opened the PR to watch CI and review comments until merge.
-5. **Close.** `plans` flags the plan once everything has merged. Set `done`, then remove the worktree and the tab: `git worktree remove .claude/worktrees/<slug>` and `rex window close <slug>` for a Rex run, `wt remove` for a `feat` worktree (see `agents-and-worktrees.md`), or `claude rm <id>` for a background run.
+4. **Follow.** Glance at the tab, or ask Claude in your current tab how the `<slug>` tab is doing. Run `/steward` in the session that opened the PR to watch CI and review comments until merge.
+5. **Close.** `plans` flags the plan once everything has merged. Set `done`, then remove the worktree and the tab: `git worktree remove .claude/worktrees/<slug>` and **Close Tab** for a Rex run, `wt remove` for a `feat` worktree (see `agents-and-worktrees.md`), or `claude rm <id>` for a background run.
 6. **Retro**, on the first of the month: `/plan-retro`.
 
 ---
@@ -148,18 +156,13 @@ $ claude --effort high
 
 Read the result. When nothing is left to ask, set `status: ready` yourself.
 
-**Run.** In its own Rex tab:
+**Run.** In the `web` Rex session: **New Tab**, **Rename Tab** to `search-stale-results`, then:
 
 ```
-$ rex window new search-stale-results -c ~/code/web -- \
-    claude -w search-stale-results --add-dir ~/plans "implement ~/plans/web/search-stale-results.md"
+$ claude -w search-stale-results --add-dir ~/plans "implement ~/plans/web/search-stale-results.md"
 ```
 
-Check on it later from any tab:
-
-```
-$ rex capture -w search-stale-results --trim | tail -40
-```
+Go back to whatever you were doing. To check on it later without switching, ask Claude in any tab: "how is the search-stale-results tab doing?"
 
 Or in the background, without a tab, from a Claude Code session in the repo:
 
@@ -191,10 +194,9 @@ Read the log, set `status: done`, then clean up:
 
 ```
 $ git -C ~/code/web worktree remove .claude/worktrees/search-stale-results
-$ rex window close search-stale-results
 ```
 
-For a background run, `claude rm <id>` instead.
+Then **Close Tab** on `search-stale-results`. For a background run, `claude rm <id>` instead.
 
 ### A small todo
 
@@ -234,18 +236,14 @@ blocked_by: [rate-limit]
 
 ### Two plans side by side
 
-Two `ready` plans in the same repo with no `blocked_by` between them can run at once, each in its own tab and worktree:
+Two `ready` plans in the same repo with no `blocked_by` between them can run at once, each in its own tab and worktree. In the `web` session, twice: **New Tab**, **Rename Tab**, start the agent.
 
 ```
-$ cd ~/code/web
-$ for s in csv-export cookie-banner; do
-    rex window new $s -c ~/code/web --focus=false -- \
-      claude -w $s --add-dir ~/plans "implement ~/plans/web/$s.md"
-  done
-$ rex window ls
+$ claude -w csv-export --add-dir ~/plans "implement ~/plans/web/csv-export.md"         # tab csv-export
+$ claude -w cookie-banner --add-dir ~/plans "implement ~/plans/web/cookie-banner.md"   # tab cookie-banner
 ```
 
-`--focus=false` keeps you in your current tab. Look in on each with `rex capture -w <slug> --trim | tail -40`, and only switch (`rex window focus <slug>`) when one is waiting for you. There is still no coordinator: `plans` plus the tab list is the whole picture.
+The tab bar now reads `csv-export  cookie-banner`, which is the list of running plans. Only switch to one when it is waiting for you; for a quick status of both, ask Claude in a third tab. There is still no coordinator: `plans` plus the tab bar is the whole picture.
 
 ### A plan that outgrows its session
 
@@ -262,12 +260,11 @@ The session working on `rate-limit` is past 150k tokens and the second PR is sti
   still flaky (see test/limit_test.go:88). Next: fix the flake, then ask for review.
 ```
 
-Then close the tab and start a fresh one on the same plan:
+Then **Close Tab**, and in a **New Tab** renamed `rate-limit`, start a fresh session in the same worktree:
 
 ```
-$ rex window close rate-limit
-$ rex window new rate-limit -c ~/code/api -- \
-    claude --add-dir ~/plans "continue ~/plans/api/rate-limit.md from its last Log line"
+$ cd ~/code/api/.claude/worktrees/rate-limit
+$ claude --add-dir ~/plans "continue ~/plans/api/rate-limit.md from its last Log line"
 ```
 
 The new session starts at about 60k tokens instead of 150k+, and the plan file is the only handover it needs. Auto-compact at 300k is the backstop, not the plan.
@@ -278,11 +275,10 @@ You left a session open over lunch or overnight. The prompt cache has expired, s
 
 ### Docs or a small todo on Sonnet
 
-Docs updates, README changes, config tweaks and one-line todos do not need Opus:
+Docs updates, README changes, config tweaks and one-line todos do not need Opus. Same tab routine, one more flag:
 
 ```
-$ rex window new bump-node-22 -c ~/code/web -- \
-    claude --model sonnet -w bump-node-22 --add-dir ~/plans "implement ~/plans/web/bump-node-22.md"
+$ claude --model sonnet -w bump-node-22 --add-dir ~/plans "implement ~/plans/web/bump-node-22.md"
 ```
 
 Sonnet costs half of Opus on every token. Projects that are mostly this kind of work (dotfiles, the blog) set `"model": "sonnet"` in their `.claude/settings.local.json`; switch with `/model opus` when a task needs it.
@@ -407,7 +403,7 @@ The same rules, written for agents, are in the `# Token budget` section of `clau
 - **Status is stored once.** PR state comes from GitHub on every run, so it cannot go stale. Moving files between folders, or keeping an index, means bookkeeping that goes wrong the first busy week.
 - **No coordinator.** A long-running agent that watches everything collects context until it loops or forgets. Here every session starts fresh from the file, so handing off needs nothing.
 - **Tools that already exist.** Worktrees, background agents and PR watching are built into the agent and `wt`. The only new code is the `plans` and `plan` functions, about 40 lines in `shell/.zshrc`, and three short skills.
-- **A tab per plan, not a dashboard.** Rex already shows every running agent as a named tab, and `rex capture` reads one from anywhere, so watching agents needs no extra tool.
+- **A tab per plan, not a dashboard.** Named Rex tabs already show every running agent, and Claude can read any of them on request, so watching agents needs no extra tool.
 - **Fresh sessions over long ones.** Cost grows with context times turns, so a short session that starts from the plan file beats a long one that remembers everything.
 - **Memory is for facts, plans are for work.** Memory is loaded into every session, so task status there costs tokens everywhere and rots quietly.
 
@@ -420,7 +416,8 @@ The same rules, written for agents, are in the `# Token budget` section of `clau
 - `plans` calls `gh` once per PR. With many active plans it takes a few seconds.
 - Keep one plan per logical change. If it needs more than four PRs, split the plan.
 - `claude --bg` only starts in a trusted folder. Run `claude` in a new repo once and accept the prompt first.
-- `feat` renames the tmux window, not the Rex tab. Name the tab when you create it (`rex window new <branch>`) or afterwards with `rex window rename <branch>`.
-- `rex capture` shows the screen and scrollback, not the session transcript. For the full story read the plan's Log or `claude logs <id>`.
-- Tab names are matched by label. Two tabs with the same slug in one session make `-w <slug>` ambiguous; close the old tab before starting a fresh one.
+- `feat` renames the tmux window, not the Rex tab. Use **Rename Tab**.
+- An unnamed tab is labelled after the program in it, so every agent tab reads `claude`. Rename it, or neither you nor Claude can tell the plans apart.
+- When Claude reads another tab it sees the screen and scrollback, not the session transcript. For the full story read the plan's Log.
+- Two tabs with the same name in one session are ambiguous when Claude looks one up. **Close Tab** on the old one before starting a fresh one.
 - `claude -w <slug>` leaves the `worktree-<slug>` branch behind after `git worktree remove`. Delete it with `git branch -d worktree-<slug>` once the PR has merged.
