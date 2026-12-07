@@ -37,7 +37,6 @@ def svc(name, port, path=""):
     return f"http://{name}:{port}{path}"
 
 dockhand = block("dockhand", subs=[("title-url: ${DOCKHAND_URL}", f"title-url: {H}:4000"), ("${DOCKHAND_URL}", f"{HI}:4000")])
-scrutiny = block("scrutiny", subs=[("http://${SCRUTINY_URL}/api", f"{svc('scrutiny', 8080)}/api"), ("${SCRUTINY_URL}", "${NAS_HOST}:6090")])
 radarr = block("radarr-stats", subs=[("${RADARR_URL}", svc("radarr", 7878)), ("  refresh-interval: 5s\n", "")])
 sonarr = block("sonarr-stats", subs=[("${SONARR_URL}", svc("sonarr", 8989)), ("  refresh-interval: 5s\n", "")])
 plex = block("plex-stats", subs=[("title: Plex Stats", "title: Plex Activity"), ("${PLEX_URL}", f"{HI}:32400"), ("  refresh-interval: 5s\n", "")])
@@ -127,7 +126,6 @@ media_sites = [
 ]
 infra_sites = [
     site("Dockhand", 4000, "si:docker", ("${NAS_IP}", 4000)),
-    site("Scrutiny", 6090, "di:scrutiny", ("scrutiny", 8080)),
     site("Miniflux", 8071, "di:miniflux", ("miniflux", 8080, "/healthcheck")),
 ]
 personal_sites = [
@@ -245,8 +243,6 @@ pages:
             password: ${{ADGUARD_PASSWORD}}
             hide-graph: true
             hide-top-domains: true
-
-{at(scrutiny, 10)}
 
       - size: full
         widgets:
