@@ -155,9 +155,9 @@ pgo() {
   shift
   [[ -n $REX_BLOCK ]] && rex block rename $slug
   if [[ -d $wt ]]; then
-    cd $wt && claude "continue $f from its last Log line" --add-dir $root "$@"
+    cd $wt && claude "continue $f from its last Log line" "$@"
   else
-    claude "implement $f" -w $slug --add-dir $root "$@"
+    claude "implement $f" -w $slug "$@"
   fi
 }
 
@@ -248,3 +248,6 @@ export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
 if command -v wt >/dev/null 2>&1; then eval "$(command wt config shell init zsh)"; fi
+
+# Mole shell completion
+if output="$(mole completion zsh 2>/dev/null)"; then eval "$output"; fi
