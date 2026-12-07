@@ -144,6 +144,23 @@ plan() {
   (( $# > 1 )) && print $f || ${EDITOR:-nvim} $f
 }
 
+# pgo <slug> [claude args...]: label the pane and start an agent on the plan; continue it if its worktree exists
+pgo() {
+  [[ $1 =~ '^[a-z0-9][a-z0-9-]*$' ]] || { print -u2 'usage: pgo <slug> [claude args...]'; return 1 }
+  local common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  [[ -n $common ]] || { print -u2 'pgo: not in a git repo'; return 1 }
+  local root=${PLANS_DIR:-$HOME/plans} slug=$1 wt=${common:h}/.claude/worktrees/$1
+  local f=$root/${common:h:t}/$slug.md
+  [[ -f $f ]] || { print -u2 "pgo: no plan $f"; return 1 }
+  shift
+  [[ -n $REX_BLOCK ]] && rex block rename $slug
+  if [[ -d $wt ]]; then
+    cd $wt && claude --add-dir $root "$@" "continue $f from its last Log line"
+  else
+    claude -w $slug --add-dir $root "$@" "implement $f"
+  fi
+}
+
 # Utils
 mkcd() { mkdir -p "$1" && cd "$1" }
 serve() { python3 -m http.server "${1:-8000}" }

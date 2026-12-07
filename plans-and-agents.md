@@ -91,7 +91,7 @@ An investigation that ends without a code change stays `draft` with its findings
 1. **Capture.** `plan <slug> <one line>` from inside the repo writes the draft. Or ask an agent to fill the Why from an issue or alert. A small todo can stay a one-line draft forever.
 2. **Write.** In a fresh session at high effort (`claude --effort high`): `/plan-write <slug>`. It is ready when Decisions and Verify leave nothing to ask. Read it, set `ready`.
 3. **Run.** Pick one:
-   - Pane (default): **Split Pane** in the project's tab, `rex block rename <slug>`, then `claude -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`. The agent works in `.claude/worktrees/<slug>` on branch `worktree-<slug>`.
+   - Pane (default): **Split Pane** in the project's tab, then `pgo <slug>`. It labels the pane and runs `claude -w <slug> --add-dir ~/plans "implement ~/plans/<project>/<slug>.md"`; the agent works in `.claude/worktrees/<slug>` on branch `worktree-<slug>`. If that worktree already exists, `pgo` continues the plan from its last Log line instead (the handover). Extra args go to claude: `pgo <slug> --model sonnet`.
    - With nvim: `feat <branch>` (worktree and nvim), then **Split Pane** and run `claude "implement ~/plans/<project>/<slug>.md"`.
    - Background: `/plan-run <slug>` from a session in the repo. `claude agents`, `claude logs <id>` and `claude attach <id>` follow it.
 4. **Follow.** Glance at the pane, or ask Claude about it. Run `/steward` in the session that opened the PR to watch CI and reviews until merge.
@@ -116,8 +116,7 @@ $ claude --effort high
 Read the plan and set `status: ready`. In the `web` tab, **Split Pane**, then:
 
 ```
-$ rex block rename search-stale-results
-$ claude -w search-stale-results --add-dir ~/plans "implement ~/plans/web/search-stale-results.md"
+$ pgo search-stale-results
 ```
 
 When the agent opens PR #841 it sets `status: active`, `prs: [841]` and adds a log line. After the merge `plans web` shows `#841:MERGED  <- all merged`. Set `done`, remove the worktree and branch, **Close Pane**.
@@ -130,12 +129,7 @@ Every turn re-reads the whole context, so hand over instead of pushing on:
 > Add a Log line with what is done, what is left and anything the next session must know. Then stop.
 ```
 
-**Close Pane**, **Split Pane**, label it the same, and continue in the same worktree:
-
-```
-$ cd ~/code/api/.claude/worktrees/rate-limit
-$ claude --add-dir ~/plans "continue ~/plans/api/rate-limit.md from its last Log line"
-```
+**Close Pane**, **Split Pane**, and run `pgo rate-limit` in the `api` tab. It sees the worktree exists, labels the pane, `cd`s into it and continues from the last Log line.
 
 If the old session never wrote its Log, the new one can read `git log main..` and `gh pr view`. Do the same after any long break: the prompt cache has expired, so typing into the old pane rewrites the whole context at twice the input price.
 
@@ -145,6 +139,7 @@ If the old session never wrote its Log, the new one can read `git log main..` an
 
 - **`~/plans`:** `mkdir -p ~/plans && git -C ~/plans init`. Commit with `git -C ~/plans add -A && git -C ~/plans commit -m wip`.
 - **Agent instructions** (`claude/.claude/CLAUDE.md`, `# Plans`): where plans live, to create them with `plan`, to set `active` and add the PR on opening one, to add a dated Log line before the last reply, never to set `ready`, `done` or `dropped`. A project's own `AGENTS.md` or `CLAUDE.md` that names a plan path wins.
+- **`pgo`** (`shell/.zshrc`): `pgo <slug>` from the project's repo, in a pane. Takes the project from git's common dir like `plan`, labels the Rex pane, then starts or continues the agent.
 - **`plans` and `plan`** (`shell/.zshrc`, about 40 lines, need `yq` v4 and `gh`). `plan` takes the project from git's common dir, `repo` from a GitHub `origin` (empty for other remotes), accepts only `a-z 0-9 -` in the slug, refuses to overwrite with a title and opens the file without one. Both read `PLANS_DIR` instead of `~/plans` when set, for testing.
 - **Skills** (`claude/.claude/skills/`, all `disable-model-invocation: true`, so they cost no context): `plan-write` brainstorms and writes the plan, `plan-run` checks status, blockers and repo then starts the agent, `plan-retro` turns last month's mistakes into rules and prunes stale memory. Each `SKILL.md` has the steps.
 
