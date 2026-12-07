@@ -30,6 +30,8 @@ Front matter: `status` (draft|ready|active|done|dropped), `repo` (owner/name), `
 - Before your last reply on a plan's work, add one line to its `## Log`: `- YYYY-MM-DD <what changed>`.
 - Never set `ready`, `done` or `dropped`; those are mine.
 - Keep task status in the plan, not in memory. A memory about ongoing work is one line pointing to the plan.
+- Before splitting work into PRs, check recent merged PRs (`gh pr list --state merged --limit 10`) and `git log` so the plan doesn't redo work that already landed.
+- Scale the plan to the change. Under ~100 changed lines: `## Why`, `## Decisions` and a short checklist, with no task-by-task implementation section and no restating of decisions in the steps.
 
 # Subagents
 
@@ -42,6 +44,8 @@ When `superpowers:requesting-code-review` (or any review skill) says to dispatch
 - Send multi-step browser checks to a subagent. Prefer `get_page_text` or `javascript_tool` over screenshots.
 - Diffs: `git diff --stat` first, then only the paths you need. Don't `rtk proxy` a whole diff.
 - When a task is done, or context passes ~150k tokens, record the state in the plan's Log and tell me to start a fresh session instead of continuing here.
+- When a plan's code is merged and what's left is waiting on people (admin setup, smoke tests), write the remaining steps into the plan and tell me to continue in a fresh session that reads the plan. If I keep going here anyway, answer in as few turns as possible.
+- For GitHub pages (issues, PRs, runs), a link is enough; read it with `gh` instead of asking for a screenshot.
 
 # graphify
 - **graphify** (`~/.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
