@@ -41,7 +41,7 @@ where `<project>` is the main checkout's directory name, the same in every workt
 `basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`.
 Front matter: `status` (draft|ready|active|done|dropped), `repo` (owner/name), `prs`, `blocked_by`.
 
-- New plan: run `plan <slug> <title>` in the repo (slug: a-z, 0-9, `-`). It writes a draft with the front matter. If `plan` is missing, write the same front matter with `status: draft`.
+- New plan: run `plandeck new <slug> <title>` in the repo (slug: a-z, 0-9, `-`). It writes a draft with the front matter. If `plandeck` is missing, write the same front matter with `status: draft`.
 - Opening a PR for a plan: add its number to `prs` and set `status: active`.
 - Before ending any turn that changed a plan's work, add one line to its `## Log`: `- YYYY-MM-DD <what changed>`.
 - Never set `ready`, `done` or `dropped`; those are mine.
