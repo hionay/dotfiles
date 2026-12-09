@@ -1,0 +1,20 @@
+services:
+  gokapi:
+    container_name: gokapi
+    image: f0rc3/gokapi:latest
+    restart: always
+    network_mode: synobridge
+    # hard cap; uploads buffer one 45MB chunk in RAM
+    mem_limit: 256m
+    environment:
+      TZ: Europe/Istanbul
+      # read the real client IP from Cloudflare headers
+      GOKAPI_USE_CLOUDFLARE: "true"
+      # only read on the first start, after that they live in config.json
+      GOKAPI_MAX_FILESIZE: 2048             # MB, default is 100GB
+      GOKAPI_MAX_PARALLEL_UPLOADS: 1        # default 3 chunks in RAM at once
+    volumes:
+      - /volume1/docker/gokapi/data:/app/data
+      - /volume1/docker/gokapi/config:/app/config
+    ports:
+      - 53842:53842
