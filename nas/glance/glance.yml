@@ -528,11 +528,6 @@ pages:
                 timeout: 10s
                 icon: si:matrix
                 alt-status-codes: [405]
-              - title: Gokapi
-                url: https://files.halil.io/admin
-                check-url: http://gokapi:53842
-                timeout: 10s
-                icon: di:gokapi
 
           - type: monitor
             title: Server Services
@@ -553,6 +548,11 @@ pages:
                 check-url: http://${NAS_IP}:4000
                 timeout: 10s
                 icon: si:docker
+              - title: Gokapi
+                url: https://files.halil.io/admin
+                check-url: http://gokapi:53842
+                timeout: 10s
+                icon: https://raw.githubusercontent.com/Forceu/Gokapi/master/internal/webserver/web/static/defaultFavicon.png
               - title: Lidarr
                 url: http://${NAS_HOST}:8686
                 check-url: http://lidarr:8686/ping
