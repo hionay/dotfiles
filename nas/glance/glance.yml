@@ -528,6 +528,11 @@ pages:
                 timeout: 10s
                 icon: si:matrix
                 alt-status-codes: [405]
+              - title: Gokapi
+                url: https://files.halil.io/admin
+                check-url: http://gokapi:53842
+                timeout: 10s
+                icon: di:gokapi
 
           - type: monitor
             title: Server Services
