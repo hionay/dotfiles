@@ -9,37 +9,6 @@ end
 local add = vim.pack.add
 local now, later = Config.now, Config.later
 
--- Package management commands
-local function complete_packages()
-  return vim
-    .iter(vim.pack.get())
-    :map(function(pack)
-      return pack.spec.name
-    end)
-    :totable()
-end
-
-vim.api.nvim_create_user_command("PackUpdate", function(info)
-  vim.pack.update(#info.fargs > 0 and info.fargs or nil, { force = info.bang })
-end, { desc = "Update packages", nargs = "*", bang = true, complete = complete_packages })
-
-vim.api.nvim_create_user_command("PackDelete", function(info)
-  vim.pack.del(info.fargs, { force = info.bang })
-end, { desc = "Delete packages", nargs = "+", bang = true, complete = complete_packages })
-
-vim.api.nvim_create_user_command("PackClean", function()
-  local clean = vim
-    .iter(vim.pack.get())
-    :filter(function(pack)
-      return not pack.active
-    end)
-    :map(function(pack)
-      return pack.spec.name
-    end)
-    :totable()
-  vim.pack.del(clean)
-end, { desc = "Delete all inactive packages" })
-
 -- Colorscheme
 now(function()
   add({ "https://github.com/rebelot/kanagawa.nvim" })
