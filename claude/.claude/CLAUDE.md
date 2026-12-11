@@ -41,7 +41,7 @@ where `<project>` is the main checkout's directory name, the same in every workt
 `basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`.
 Front matter: `status` (draft|ready|active|done|dropped), `repo` (owner/name), `prs`, `blocked_by`.
 
-- New plan: run `plandeck new <slug> <title>` in the repo (slug: a-z, 0-9, `-`). It writes a draft with the front matter. If `plandeck` is missing, write the same front matter with `status: draft`.
+- New plan: run `underway new <slug> <title>` in the repo (slug: a-z, 0-9, `-`). It writes a draft with the front matter. If `underway` is missing, write the same front matter with `status: draft`.
 - Working on a plan's code, with or without `/plan-implement`: follow `~/.claude/skills/plan-implement/SKILL.md` for `prs`, `status`, the Log and `ASK:`.
 - Keep task status in the plan, not in memory. A memory about ongoing work is one line pointing to the plan.
 - Scale the plan to the change. Under ~100 changed lines: `## Why`, `## Decisions` and a short checklist, with no task-by-task implementation section and no restating of decisions in the steps.
