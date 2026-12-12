@@ -58,7 +58,3 @@ Front matter: `status` (draft|ready|active|done|dropped), `repo` (owner/name), `
 - Diffs: `git diff --stat` first, then only the paths you need. Don't `rtk proxy` a whole diff.
 - When a task is done, when context gets large (~150k tokens), or when a plan's code is merged and what's left is waiting on people (admin setup, smoke tests): record the state and remaining steps in the plan's Log and tell me to continue in a fresh session that reads the plan. If I keep going here anyway, answer in as few turns as possible.
 - For GitHub pages (issues, PRs, runs), a link is enough; read it with `gh` instead of asking for a screenshot.
-
-# graphify
-- **graphify** (`~/.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
-When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
