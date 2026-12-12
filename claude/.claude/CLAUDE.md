@@ -54,7 +54,7 @@ Front matter: `status` (draft|ready|active|done|dropped), `repo` (owner/name), `
 # Token budget
 
 - Send reading-heavy exploration (sweeping files, reading many logs) to an `Explore` subagent; keep only its conclusion in the main thread.
-- Send multi-step browser checks to a subagent. Prefer `get_page_text` or `javascript_tool` over screenshots.
+- Send multi-step browser checks to a subagent with `model: "sonnet"`. Prefer `get_page_text` or `javascript_tool` over screenshots.
 - Diffs: `git diff --stat` first, then only the paths you need. Don't `rtk proxy` a whole diff.
 - When a task is done, when context gets large (~150k tokens), or when a plan's code is merged and what's left is waiting on people (admin setup, smoke tests): record the state and remaining steps in the plan's Log and tell me to continue in a fresh session that reads the plan. If I keep going here anyway, answer in as few turns as possible.
 - For GitHub pages (issues, PRs, runs), a link is enough; read it with `gh` instead of asking for a screenshot.
